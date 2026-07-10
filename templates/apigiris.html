@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Black Box API Girişi</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-black: #0f0f10;
+            --panel-gray: #1a1b1e;
+            --border-gray: #2c2d31;
+            --accent-orange: #a9581b7e;
+            --text-light: #e1e1e6;
+            --text-dim: #9ca3af;
+        }
+
+        body { 
+            background-color: var(--bg-black); 
+            color: var(--text-light); 
+            font-family: 'Inter', sans-serif; 
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login-card {
+            background-color: var(--panel-gray);
+            border: 1px solid var(--border-gray);
+            border-radius: 12px;
+            padding: 40px;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        .login-card:hover {
+            border-color: var(--accent-orange);
+            box-shadow: 0 8px 32px rgba(255, 140, 0, 0.15);
+        }
+
+        .header-title {
+            font-size: 1.5rem;
+            font-weight: 800;
+            text-align: center;
+            letter-spacing: 3px;
+            margin-bottom: 30px;
+            color: var(--text-light);
+            border-bottom: 2px solid var(--border-gray);
+            padding-bottom: 15px;
+        }
+
+        .form-label {
+            color: var(--text-dim);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 700;
+        }
+
+        .form-control {
+            background-color: #080809;
+            border: 1px solid var(--border-gray);
+            color: #fff;
+            padding: 12px;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .form-control:focus {
+            background-color: #080809;
+            border-color: var(--accent-orange);
+            color: #fff;
+            box-shadow: 0 0 0 3px rgba(255, 140, 0, 0.25);
+            outline: none;
+        }
+
+        .btn-submit {
+            background-color: var(--accent-orange);
+            color: #000;
+            font-weight: 800;
+            border: none;
+            padding: 12px;
+            border-radius: 6px;
+            width: 100%;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+
+        .btn-submit:hover {
+            background-color: #e07b00;
+            transform: translateY(-2px);
+        }
+
+        .btn-submit:active {
+            transform: translateY(0);
+        }
+
+        .feedback-message {
+            margin-top: 20px;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-align: center;
+            display: none;
+        }
+
+        .feedback-success {
+            background-color: rgba(40, 167, 69, 0.15);
+            border: 1px solid #28a745;
+            color: #2fb344;
+            display: block;
+        }
+
+        .feedback-danger {
+            background-color: rgba(220, 53, 69, 0.15);
+            border: 1px solid #dc3545;
+            color: #d94152;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-card">
+        <div class="header-title">BLACK BOX API GİRİŞİ</div>
+        <form id="loginForm" onsubmit="handleLogin(event)">
+            <div class="mb-3">
+                <label for="kadi" class="form-label">Kullanıcı Adı</label>
+                <input type="text" class="form-control" id="kadi" required placeholder="Kullanıcı adını girin">
+            </div>
+            <div class="mb-3">
+                <label for="sifre" class="form-label">Şifre</label>
+                <input type="password" class="form-control" id="sifre" required placeholder="Şifrenizi girin">
+            </div>
+            <button type="submit" class="btn-submit">GİRİŞ YAP</button>
+        </form>
+        <div id="feedback" class="feedback-message"></div>
+    </div>
+
+    <script>
+        function handleLogin(event) {
+            event.preventDefault();
+            
+            const kadiVal = document.getElementById('kadi').value.trim();
+            const sifreVal = document.getElementById('sifre').value.trim();
+            const feedbackDiv = document.getElementById('feedback');
+            
+            feedbackDiv.className = 'feedback-message';
+            feedbackDiv.style.display = 'none';
+
+            fetch('/api/giris', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    kadi: kadiVal,
+                    sifre: sifreVal
+                })
+            })
+            .then(res => {
+                if (res.status === 200) {
+                    return res.json().then(data => {
+                        feedbackDiv.innerText = `Giriş Başarılı! Takım Numarası: ${data.takim_numarasi || 1} (HTTP 200)`;
+                        feedbackDiv.classList.add('feedback-success');
+                    });
+                } else {
+                    feedbackDiv.innerText = `Giriş Başarısız! Kullanıcı bilgileri hatalı (HTTP ${res.status})`;
+                    feedbackDiv.classList.add('feedback-danger');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                feedbackDiv.innerText = 'Sunucu bağlantı hatası!';
+                feedbackDiv.classList.add('feedback-danger');
+            });
+        }
+    </script>
+</body>
+</html>
