@@ -294,47 +294,57 @@ def generate_random_hss_data():
 import threading
 import math
 
-alpha_sim_state = {
-    "start_lat": 38.325323,
-    "start_lon": 38.436572,
-    "current_lat": 38.325323,
-    "current_lon": 38.436572,
-    "target_lat": 38.325323 + (200 / 111139.0),
-    "target_lon": 38.436572,
-    "direction": 1, 
-    "tours": 0,
-    "max_tours": random.randint(3, 5),
-    "step_lat": (200 / 111139.0) / 10.0 # 20m per sec (10 sec forward, 10 sec backward)
-}
+sim_states = {}
+# Orijinal 3 İHA'nın başlangıç noktaları (Alpha, Bravo, Charlie)
+orijinal_konumlar = [
+    (38.325323, 38.436572), # Alpha
+    (38.323776, 38.435427), # Bravo
+    (38.325134, 38.431966)  # Charlie
+]
 
-charlie_sim_state = {
-    "center_lat": 38.325134,
-    "center_lon": 38.431966,
-    "radius_deg": 200 / 111139.0,
-    "phase": "moving_out",
-    "current_radius": 0.0,
-    "angle": 0.0,
-    "tours": 0,
-    "max_tours": random.randint(3, 5),
-    "out_step": (200 / 111139.0) / 10.0,
-    "angle_step": 20.0 / 200.0 # v = r * w => w = v / r. 20m/s / 200m = 0.1 rad/s
-}
-
-bravo_sim_state = {
-    "start_lat": 38.323776,
-    "start_lon": 38.435427,
-    "target_lat": 38.326391,
-    "target_lon": 38.434454,
-    "current_lat": 38.323776,
-    "current_lon": 38.435427,
-    "direction": 1,
-    "tours": 0,
-    "max_tours": random.randint(3, 5),
-    "step_lat": (38.326391 - 38.323776) / 20.0,
-    "step_lon": (38.434454 - 38.435427) / 20.0,
-    "steps": 0,
-    "max_steps": 20
-}
+for _team_no in range(1, 11):
+    type_of_movement = random.choice(["circle", "line"])
+    
+    # Her drone için orijinal 3 noktadan birini seç
+    start_lat_t, start_lon_t = random.choice(orijinal_konumlar)
+    
+    if type_of_movement == "circle":
+        radius_m = random.choice([150, 200, 250, 300, 350, 400, 500])
+        sim_states[_team_no] = {
+            "type": "circle",
+            "center_lat": start_lat_t,
+            "center_lon": start_lon_t,
+            "radius_deg": radius_m / 111139.0,
+            "phase": "moving_out",
+            "current_radius": 0.0,
+            "angle": random.uniform(0, 2 * math.pi),
+            "tours": 0,
+            "max_tours": 9999,
+            "out_step": (radius_m / 111139.0) / 10.0,
+            "angle_step": 20.0 / radius_m
+        }
+    else:
+        dist_m = random.choice([500, 800, 1000, 1200, 1500])
+        angle = random.uniform(0, 2 * math.pi)
+        target_lat = start_lat_t + (dist_m / 111139.0) * math.cos(angle)
+        target_lon = start_lon_t + (dist_m / 111139.0) * math.sin(angle)
+        steps = random.randint(30, 80)
+        sim_states[_team_no] = {
+            "type": "line",
+            "start_lat": start_lat_t,
+            "start_lon": start_lon_t,
+            "target_lat": target_lat,
+            "target_lon": target_lon,
+            "current_lat": start_lat_t,
+            "current_lon": start_lon_t,
+            "direction": 1,
+            "tours": 0,
+            "max_tours": 9999,
+            "step_lat": (target_lat - start_lat_t) / steps,
+            "step_lon": (target_lon - start_lon_t) / steps,
+            "steps": 0,
+            "max_steps": steps
+        }
 
 def generate_random_telemetry_for_team(team_no):
     now = datetime.now(UTC)
@@ -346,55 +356,44 @@ def generate_random_telemetry_for_team(team_no):
         "milisaniye": int(now.microsecond / 1000)
     }
     
-    if team_no == 2: # ALPHA
-        if alpha_sim_state["tours"] < alpha_sim_state["max_tours"]:
-            alpha_sim_state["current_lat"] += alpha_sim_state["direction"] * alpha_sim_state["step_lat"]
-            
-            if alpha_sim_state["direction"] == 1 and alpha_sim_state["current_lat"] >= alpha_sim_state["target_lat"]:
-                alpha_sim_state["current_lat"] = alpha_sim_state["target_lat"]
-                alpha_sim_state["direction"] = -1
-            elif alpha_sim_state["direction"] == -1 and alpha_sim_state["current_lat"] <= alpha_sim_state["start_lat"]:
-                alpha_sim_state["current_lat"] = alpha_sim_state["start_lat"]
-                alpha_sim_state["direction"] = 1
-                alpha_sim_state["tours"] += 1
+    if team_no in sim_states:
+        state = sim_states[team_no]
+        if state["type"] == "circle":
+            if state["phase"] == "moving_out":
+                state["current_radius"] += state["out_step"]
+                if state["current_radius"] >= state["radius_deg"]:
+                    state["current_radius"] = state["radius_deg"]
+                    state["phase"] = "circling"
+            elif state["phase"] == "circling":
+                state["angle"] += state["angle_step"]
+                if state["angle"] >= 2 * math.pi:
+                    state["angle"] -= 2 * math.pi
+                    state["tours"] += 1
+                    if state["tours"] >= state["max_tours"]:
+                        state["phase"] = "done"
 
-        enlem = alpha_sim_state["current_lat"]
-        boylam = alpha_sim_state["current_lon"]
-    elif team_no == 3: # BRAVO
-        if bravo_sim_state["tours"] < bravo_sim_state["max_tours"]:
-            bravo_sim_state["steps"] += bravo_sim_state["direction"]
-            bravo_sim_state["current_lat"] += bravo_sim_state["direction"] * bravo_sim_state["step_lat"]
-            bravo_sim_state["current_lon"] += bravo_sim_state["direction"] * bravo_sim_state["step_lon"]
-            
-            if bravo_sim_state["direction"] == 1 and bravo_sim_state["steps"] >= bravo_sim_state["max_steps"]:
-                bravo_sim_state["current_lat"] = bravo_sim_state["target_lat"]
-                bravo_sim_state["current_lon"] = bravo_sim_state["target_lon"]
-                bravo_sim_state["direction"] = -1
-            elif bravo_sim_state["direction"] == -1 and bravo_sim_state["steps"] <= 0:
-                bravo_sim_state["current_lat"] = bravo_sim_state["start_lat"]
-                bravo_sim_state["current_lon"] = bravo_sim_state["start_lon"]
-                bravo_sim_state["direction"] = 1
-                bravo_sim_state["tours"] += 1
+            enlem = round(state["center_lat"] + state["current_radius"] * math.cos(state["angle"]), 8)
+            lon_scale = math.cos(math.radians(state["center_lat"]))
+            boylam = round(state["center_lon"] + (state["current_radius"] / lon_scale) * math.sin(state["angle"]), 8)
 
-        enlem = bravo_sim_state["current_lat"]
-        boylam = bravo_sim_state["current_lon"]
-    elif team_no == 4: # CHARLIE
-        if charlie_sim_state["phase"] == "moving_out":
-            charlie_sim_state["current_radius"] += charlie_sim_state["out_step"]
-            if charlie_sim_state["current_radius"] >= charlie_sim_state["radius_deg"]:
-                charlie_sim_state["current_radius"] = charlie_sim_state["radius_deg"]
-                charlie_sim_state["phase"] = "circling"
-        elif charlie_sim_state["phase"] == "circling":
-            charlie_sim_state["angle"] += charlie_sim_state["angle_step"]
-            if charlie_sim_state["angle"] >= 2 * math.pi:
-                charlie_sim_state["angle"] -= 2 * math.pi
-                charlie_sim_state["tours"] += 1
-                if charlie_sim_state["tours"] >= charlie_sim_state["max_tours"]:
-                    charlie_sim_state["phase"] = "done"
+        elif state["type"] == "line":
+            if state["tours"] < state["max_tours"]:
+                state["steps"] += state["direction"]
+                state["current_lat"] += state["direction"] * state["step_lat"]
+                state["current_lon"] += state["direction"] * state["step_lon"]
+                
+                if state["direction"] == 1 and state["steps"] >= state["max_steps"]:
+                    state["current_lat"] = state["target_lat"]
+                    state["current_lon"] = state["target_lon"]
+                    state["direction"] = -1
+                elif state["direction"] == -1 and state["steps"] <= 0:
+                    state["current_lat"] = state["start_lat"]
+                    state["current_lon"] = state["start_lon"]
+                    state["direction"] = 1
+                    state["tours"] += 1
 
-        enlem = charlie_sim_state["center_lat"] + charlie_sim_state["current_radius"] * math.cos(charlie_sim_state["angle"])
-        lon_scale = math.cos(math.radians(charlie_sim_state["center_lat"]))
-        boylam = charlie_sim_state["center_lon"] + (charlie_sim_state["current_radius"] / lon_scale) * math.sin(charlie_sim_state["angle"])
+            enlem = round(state["current_lat"], 8)
+            boylam = round(state["current_lon"], 8)
     else:
         enlem = round(41.50 + random.uniform(-0.02, 0.02), 8)
         boylam = round(36.12 + random.uniform(-0.02, 0.02), 8)
@@ -417,14 +416,28 @@ def generate_random_telemetry_for_team(team_no):
         "hedef_genislik": 0,
         "hedef_yukseklik": 0,
         "gps_saati": gps_time,
-        "zaman_farki": 0
+        "zaman_farki": 0,
+        "local_update_time": time.time()
     }
 
 def start_telemetry_simulation():
     def run():
         while True:
-            for team_no in [2, 3, 4]:
-                server_state["takimlar"][str(team_no)] = generate_random_telemetry_for_team(team_no)
+            try:
+                for team_no in range(1, 11):
+                    server_state["takimlar"][str(team_no)] = generate_random_telemetry_for_team(team_no)
+                
+                with open("debug_thread.log", "a") as f:
+                    s = sim_states.get(1, {})
+                    f.write(f"{s.get('phase')}, rad: {s.get('current_radius')}, steps: {s.get('steps')}, enlem: {server_state['takimlar'].get('1', {}).get('iha_enlem')}\n")
+
+                # Arayüzün (frontend) haberdar olması için güncellemeyi bildir
+                for q in update_listeners:
+                    q.put("update")
+            except Exception as e:
+                with open("debug_thread.log", "a") as f:
+                    f.write(f"ERROR: {e}\n")
+                print("Simulasyon hatasi:", e)
             time.sleep(1.0)
             
     thread = threading.Thread(target=run, daemon=True)
@@ -445,6 +458,13 @@ def calculate_zaman_farki(gps_saati):
         diff -= 24 * 60 * 60 * 1000
     return max(0, int(diff))
 
+
+@app.route('/api/debug_sim')
+def debug_sim():
+    return jsonify({
+        "sim_state_1": sim_states.get(1, "Not Found"),
+        "server_state_1": server_state["takimlar"].get("1", "Not Found")
+    })
 
 @app.route('/api/giris', methods=['POST'])
 def api_giris():
@@ -592,7 +612,7 @@ def api_telemetri_gonder():
     # Diğer takımların telemetri verilerini zaman farkı hesaplayarak hazırla
     konum_bilgileri = []
     
-    for t_no in ["2", "3", "4"]:
+    for t_no in [str(i) for i in range(1, 11)]:
         t_data = server_state["takimlar"].get(t_no)
         if not t_data:
             continue
@@ -996,6 +1016,32 @@ def udp_video_dinleyici():
 
 # Start the UDP video receiver thread
 threading.Thread(target=udp_video_dinleyici, daemon=True).start()
+
+import urllib.request
+def http_mjpeg_dinleyici():
+    global son_kare
+    url = "http://192.168.1.10:8092/video.mjpg"
+    while True:
+        try:
+            req = urllib.request.urlopen(url, timeout=5)
+            bytes_buffer = b''
+            while True:
+                chunk = req.read(4096)
+                if not chunk:
+                    break
+                bytes_buffer += chunk
+                a = bytes_buffer.find(b'\xff\xd8')
+                b = bytes_buffer.find(b'\xff\xd9')
+                if a != -1 and b != -1:
+                    jpg = bytes_buffer[a:b+2]
+                    bytes_buffer = bytes_buffer[b+2:]
+                    with kare_kilidi:
+                        son_kare = jpg
+        except Exception:
+            time.sleep(2)
+
+# Start the HTTP video receiver thread
+threading.Thread(target=http_mjpeg_dinleyici, daemon=True).start()
 
 def generate_video_frames():
     global son_kare

@@ -182,17 +182,8 @@
                 <div class="card bg-panel">
                     <div class="card-header">Diğer İHA'lar</div>
                     <div class="card-body p-2">
-                        <div class="row g-2">
-                            <div class="col-4"><span class="iha-label">ALPHA</span>
-                                <pre id="iha2Ekrani" class="code-box m-0" style="height:200px; font-size:0.6rem"></pre>
+                        <div class="row g-2" id="digerIhalarContainer" style="max-height: 400px; overflow-y: auto;">
                             </div>
-                            <div class="col-4"><span class="iha-label">BRAVO</span>
-                                <pre id="iha3Ekrani" class="code-box m-0" style="height:200px; font-size:0.6rem"></pre>
-                            </div>
-                            <div class="col-4"><span class="iha-label">CHARLIE</span>
-                                <pre id="iha4Ekrani" class="code-box m-0" style="height:200px; font-size:0.6rem"></pre>
-                            </div>
-                        </div>
                     </div>
                     <div class="card bg-panel mt-3">
                         <div class="card-header">Son Kilitlenme Verisi</div>
@@ -266,18 +257,21 @@
                     document.getElementById('anaTelemetriEkrani').innerText =
                         JSON.stringify(data.gelen_telemetri, null, 2);
 
-                    // data.takimlar nesnesinin varlığı ?. ile kontrol edildi (Hata vermesini engeller)
-                    if (data.takimlar?.["2"])
-                        document.getElementById('iha2Ekrani').innerText =
-                            JSON.stringify(data.takimlar["2"], null, 2);
-
-                    if (data.takimlar?.["3"])
-                        document.getElementById('iha3Ekrani').innerText =
-                            JSON.stringify(data.takimlar["3"], null, 2);
-
-                    if (data.takimlar?.["4"])
-                        document.getElementById('iha4Ekrani').innerText =
-                            JSON.stringify(data.takimlar["4"], null, 2);
+                    // data.takimlar dinamik render
+                    if (data.takimlar) {
+                        const container = document.getElementById('digerIhalarContainer');
+                        if (container) {
+                            let html_content = "";
+                            for (let t_no in data.takimlar) {
+                                html_content += `
+                                <div class="col-6 col-md-4 mb-2">
+                                    <span class="iha-label">TAKIM ${t_no}</span>
+                                    <pre class="code-box m-0" style="height:150px; font-size:0.6rem">${JSON.stringify(data.takimlar[t_no], null, 2)}</pre>
+                                </div>`;
+                            }
+                            container.innerHTML = html_content;
+                        }
+                    }
 
                     if (data.son_kilitlenme)
                         document.getElementById('kilitlenmeEkrani').innerText =
